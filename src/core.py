@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
 """Çizim çekirdeği: renkler, şekiller, yazılar, kurdeleler, etiketler, kamera, kaplamalar."""
 import math
+import os
 import random
 
 import cairo
 
-W, H = 1920, 1080
+# VIDEO_FORMAT=vertical → Reels/Shorts (1080x1920)
+W, H = (1080, 1920) if os.environ.get("VIDEO_FORMAT") == "vertical" else (1920, 1080)
 
 
 class SafeContext(cairo.Context):

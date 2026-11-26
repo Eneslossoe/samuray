@@ -28,11 +28,15 @@ BUILD = os.path.join(ROOT, "build")
 TRANS_IN = 0.42
 TRANS_OUT = 0.28
 
+# Varsayılan: ana video. Reels gibi başka çıktılar bu ayarları değiştirir.
+CFG = dict(timeline=os.path.join(BUILD, "timeline.json"), script=SCRIPT, post=None, fade_in=True,
+           chunk_dir=os.path.join(BUILD, "chunks"), out=os.path.join(BUILD, "video_noaudio.mp4"))
+
 
 def load_timeline():
-    with open(os.path.join(BUILD, "timeline.json"), encoding="utf-8") as f:
+    with open(CFG["timeline"], encoding="utf-8") as f:
         tl = json.load(f)
-    by_id = {s["id"]: s for s in SCRIPT}
+    by_id = {s["id"]: s for s in CFG["script"]}
     infos = []
     for e in tl["scenes"]:
         info = Info(e, e["start"])
@@ -85,7 +89,9 @@ def draw_frame(ctx, tg, total, infos):
         ink_wipe(ctx, prog(tl, 0, TRANS_IN), seed=idx)
     if idx < len(infos) - 1 and tl > inf.dur - TRANS_OUT:
         ink_cover(ctx, prog(tl, inf.dur - TRANS_OUT, inf.dur), seed=idx + 100)
-    if tg < 1.2:
+    if CFG["post"] is not None:
+        CFG["post"](ctx, tg, infos, idx)
+    if CFG["fade_in"] and tg < 1.2:
         fade(ctx, 1 - ease(prog(tg, 0.0, 1.2)))
 
 
@@ -118,12 +124,12 @@ def render_chunk(k, f0, f1, out_path, total, infos):
 def render_all(workers=4):
     total, infos = load_timeline()
     nframes = int(math.ceil(total * FPS))
-    os.makedirs(os.path.join(BUILD, "chunks"), exist_ok=True)
+    os.makedirs(CFG["chunk_dir"], exist_ok=True)
     bounds = [round(nframes * i / workers) for i in range(workers + 1)]
     procs = []
     paths = []
     for k in range(workers):
-        path = os.path.join(BUILD, "chunks", f"part{k}.mp4")
+        path = os.path.join(CFG["chunk_dir"], f"part{k}.mp4")
         paths.append(path)
         pr = Process(target=render_chunk, args=(k, bounds[k], bounds[k + 1], path, total, infos))
         pr.start()
@@ -134,11 +140,11 @@ def render_all(workers=4):
         failed = failed or pr.exitcode != 0
     if failed:
         raise SystemExit("render hatası")
-    lst = os.path.join(BUILD, "chunks", "list.txt")
+    lst = os.path.join(CFG["chunk_dir"], "list.txt")
     with open(lst, "w") as f:
         for p in paths:
             f.write(f"file '{p}'\n")
-    out = os.path.join(BUILD, "video_noaudio.mp4")
+    out = CFG["out"]
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", out],
                    check=True)
     print("Görüntü hazır:", out)

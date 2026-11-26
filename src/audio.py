@@ -605,12 +605,12 @@ def read_wav(path):
     return x
 
 
-def build_mix():
-    with open(os.path.join(BUILD, "timeline.json"), encoding="utf-8") as f:
+def build_mix(timeline_json=None, script=None, out=None, music_gain=0.55, duck_depth=0.55):
+    with open(timeline_json or os.path.join(BUILD, "timeline.json"), encoding="utf-8") as f:
         tl = json.load(f)
     total = tl["total"]
     N = int((total + 1.0) * SR)
-    by_id = {s["id"]: s for s in SCRIPT}
+    by_id = {s["id"]: s for s in (script or SCRIPT)}
     scenes = tl["scenes"]
 
     # --- anlatım
@@ -678,9 +678,9 @@ def build_mix():
     rel = np.exp(-1 / (0.45 * SR))
     env = lfilter([1 - rel], [1, -rel], (env > 0.02).astype(float))
     env = np.clip(env * 1.6, 0, 1)
-    duck = 1 - 0.55 * env
+    duck = 1 - duck_depth * env
 
-    mix = v_st * 1.0 + music * 0.55 * duck + amb * (1 - 0.35 * env) + fx
+    mix = v_st * 1.0 + music * music_gain * duck + amb * (1 - 0.35 * env) + fx
     # son: yumuşak limitleyici
     peak = np.max(np.abs(mix))
     mix = mix / max(peak, 1e-9) * 0.98
@@ -691,7 +691,7 @@ def build_mix():
     target = 10 ** (-15 / 20)
     mix *= min(target / max(rms, 1e-6), 0.98 / np.max(np.abs(mix)))
     mix = mix[:, : int(total * SR) + SR // 2]
-    out = os.path.join(BUILD, "mix.wav")
+    out = out or os.path.join(BUILD, "mix.wav")
     with wave.open(out, "wb") as w:
         w.setnchannels(2)
         w.setsampwidth(2)

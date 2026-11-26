@@ -60,22 +60,27 @@ def polish(x, sr):
     return (y * 0.89).astype(np.float32)
 
 
-def synth_all(force=False):
+def synth_all(force=False, scenes=None, voice_dir=None, out_json=None, length_scale=1.07, head=HEAD, tail=TAIL,
+              gap_fn=None):
     from piper import PiperVoice, SynthesisConfig
 
-    os.makedirs(VOICE_DIR, exist_ok=True)
+    scenes = scenes or SCENES
+    voice_dir = voice_dir or VOICE_DIR
+    out_json = out_json or os.path.join(BUILD, "timeline.json")
+    gap_fn = gap_fn or (lambda line: GAP)
+    os.makedirs(voice_dir, exist_ok=True)
     voice = PiperVoice.load(find_model())
-    cfg = SynthesisConfig(length_scale=1.07, noise_scale=0.6, noise_w_scale=0.75)
+    cfg = SynthesisConfig(length_scale=length_scale, noise_scale=0.6, noise_w_scale=0.75)
     sr_model = voice.config.sample_rate
 
     timeline = []
     t = 0.0
-    for sc in SCENES:
+    for sc in scenes:
         entry = dict(id=sc["id"], vis=sc["vis"], start=t, lines=[])
         if sc["lines"]:
-            cur = t + HEAD
+            cur = t + head
             for i, line in enumerate(sc["lines"]):
-                path = os.path.join(VOICE_DIR, f"{sc['id']}_{i}.wav")
+                path = os.path.join(voice_dir, f"{sc['id']}_{i}.wav")
                 txt = tts_text(line)
                 meta = path + ".txt"
                 if force or not os.path.exists(path) or open(meta, encoding="utf-8").read() != txt:
@@ -101,16 +106,16 @@ def synth_all(force=False):
                 with wave.open(path, "rb") as w:
                     dur = w.getnframes() / w.getframerate()
                 entry["lines"].append(dict(text=line, start=cur, dur=dur, wav=os.path.relpath(path, ROOT)))
-                cur += dur + GAP
-            end = cur - GAP + TAIL
+                cur += dur + gap_fn(line)
+            end = cur - gap_fn(sc["lines"][-1]) + sc.get("tail", tail)
         else:
             end = t + sc.get("dur", 3.0)
         entry["end"] = end
         timeline.append(entry)
         t = end
-    with open(os.path.join(BUILD, "timeline.json"), "w", encoding="utf-8") as f:
+    with open(out_json, "w", encoding="utf-8") as f:
         json.dump(dict(total=t, scenes=timeline), f, ensure_ascii=False, indent=1)
-    print(f"Toplam süre: {t/60:.0f} dk {t%60:.1f} sn")
+    print(f"Toplam süre: {int(t // 60)} dk {t % 60:.1f} sn")
     return timeline
 
 

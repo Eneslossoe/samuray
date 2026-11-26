@@ -15,6 +15,12 @@ tarafından üretilir. ElevenLabs veya başka bir ücretli servis kullanılmaz.
 | `altyazi_tr.srt` | Türkçe altyazı (YouTube'a yüklenebilir) |
 | `youtube_aciklama.txt` | Başlık, bölüm zaman damgalı açıklama ve etiketler |
 
+## Reels / Shorts sürümü (1 dk, dikey)
+
+`python src/reel.py` → `output/ronin_reels_1dk.mp4` (1080×1920, ~55 sn) ve `output/reels_kapak.png`.
+Kendi kısa senaryosu (`REEL` listesi), dikey sahneleri ve kelime kelime vurgulanan büyük altyazıları
+`src/reel.py` içindedir. Kontrol kareleri için: `python src/reel.py --stills`.
+
 ## Nasıl üretilir
 
 ```bash
